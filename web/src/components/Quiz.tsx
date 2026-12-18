@@ -1,6 +1,7 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useRef } from "react";
 import type { QuizType, QuizState, Difficulty } from "../types";
 import { countries, countryMap, easyCountryIds } from "../data";
+import { MapView, viewForCountry } from "./MapView";
 
 interface QuizProps {
   quizType: QuizType;
@@ -35,13 +36,15 @@ const QUIZ_LENGTH = 10;
 
 function generateQuestion(
   difficulty: Difficulty,
+  exclude: string[] = [],
 ): { countryId: string; choices: string[] } {
   const pool =
     difficulty === "easy"
       ? countries.filter((c) => easyCountryIds.has(c.id)).map((c) => c.id)
       : countries.map((c) => c.id);
 
-  const shuffled = shuffle(pool);
+  const fresh = pool.filter((id) => !exclude.includes(id));
+  const shuffled = shuffle(fresh.length > 0 ? fresh : pool);
   const countryId = shuffled[0];
   if (!countryId) {
     return { countryId: countries[0]?.id ?? "usa", choices: [] };
@@ -71,11 +74,14 @@ export function Quiz({ quizType, onBack }: QuizProps) {
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null);
   const [quiz, setQuiz] = useState<QuizState | null>(null);
   const [finished, setFinished] = useState(false);
+  const askedRef = useRef<string[]>([]);
 
   const startQuiz = useCallback(
     (d: Difficulty) => {
+      const q = initQuiz(quizType, d);
+      askedRef.current = [q.questionCountryId];
       setDifficulty(d);
-      setQuiz(initQuiz(quizType, d));
+      setQuiz(q);
       setFinished(false);
     },
     [quizType],
@@ -107,7 +113,8 @@ export function Quiz({ quizType, onBack }: QuizProps) {
       setFinished(true);
       return;
     }
-    const { countryId, choices } = generateQuestion(difficulty);
+    const { countryId, choices } = generateQuestion(difficulty, askedRef.current);
+    askedRef.current = [...askedRef.current, countryId];
     setQuiz((prev) => {
       if (!prev) return prev;
       return {
@@ -136,7 +143,7 @@ export function Quiz({ quizType, onBack }: QuizProps) {
     const descriptions: Record<QuizType, string> = {
       capital: "Name the capital city of each country",
       flag: "Identify the country from its flag emoji",
-      map: "Guess which country is highlighted on the map",
+      map: "Find the highlighted country on the map",
     };
 
     return (
@@ -248,11 +255,16 @@ export function Quiz({ quizType, onBack }: QuizProps) {
         );
       case "map":
         return (
-          <div className="text-center mb-4 bg-[var(--color-panel)] rounded-[var(--radius-card)] p-4">
-            <span className="text-5xl">{questionCountry.flag}</span>
-            <p className="text-xs text-[var(--color-muted)] mt-2">
-              {questionCountry.continent} · {questionCountry.region}
-            </p>
+          <div className="w-full mb-2">
+            <div className="w-full aspect-[2/1] max-h-64 rounded-[var(--radius-card)] overflow-hidden border border-[var(--color-line)]">
+              <MapView
+                hideNames
+                ariaLabel="Map with one country highlighted. Choose its name below."
+                view={viewForCountry(questionCountry.id)}
+                highlightId={questionCountry.id}
+                getFill={(id) => (id === questionCountry.id ? "#e05555" : "var(--color-land)")}
+              />
+            </div>
           </div>
         );
       default:
@@ -261,7 +273,7 @@ export function Quiz({ quizType, onBack }: QuizProps) {
   })();
 
   return (
-    <div className="h-full flex flex-col px-4 py-4 max-w-lg mx-auto">
+    <div className="h-full flex flex-col px-4 py-4 max-w-lg mx-auto w-full overflow-y-auto scroll-y">
       {/* Progress bar */}
       <div className="shrink-0 mb-4">
         <div className="flex justify-between items-center mb-2">
@@ -296,7 +308,7 @@ export function Quiz({ quizType, onBack }: QuizProps) {
       {/* Question */}
       <div className="flex-1 flex flex-col items-center justify-center gap-4">
         {questionVisual}
-        <h3 className="text-xl font-bold text-center">{questionText}</h3>
+        <h3 className="text-xl font-bold text-center" aria-live="polite">{questionText}</h3>
 
         {/* Choices */}
         <div className="w-full grid grid-cols-1 gap-2 mt-4">
@@ -330,7 +342,7 @@ export function Quiz({ quizType, onBack }: QuizProps) {
                   return choiceCountry.capital;
                 case "flag":
                 case "map":
-                  return `${choiceCountry.flag} ${choiceCountry.name}`;
+                  return choiceCountry.name;
               }
             })();
 

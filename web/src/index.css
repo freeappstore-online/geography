@@ -10,6 +10,8 @@
   --color-line: #e8e5e0;
   --color-panel: #f5f3f0;
   --color-active: #e6e3dd;
+  --color-ocean: #e3ecf5;
+  --color-land: #d9d6cf;
   --radius-card: 1.25rem;
   --radius-btn: 0.75rem;
 }
@@ -22,6 +24,8 @@
     --color-line: #2a2825;
     --color-panel: #1a1918;
     --color-active: #262523;
+    --color-ocean: #13202c;
+    --color-land: #3a3834;
   }
 }
 
@@ -51,7 +55,8 @@ h1, h2, h3 { font-family: var(--font-display); }
   cursor: pointer;
   transition: opacity 0.15s, filter 0.15s;
   stroke: var(--color-paper);
-  stroke-width: 1;
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
 }
 .map-country:hover {
   opacity: 0.8;
@@ -90,4 +95,26 @@ h1, h2, h3 { font-family: var(--font-display); }
 }
 .pop {
   animation: pop 0.3s ease-in-out;
+}
+
+.map-country.clickable { cursor: pointer; }
+.map-country:focus-visible { outline: none; stroke: var(--color-ink); stroke-width: 2.5; }
+.map-other {
+  fill: var(--color-land);
+  stroke: var(--color-paper);
+  stroke-width: 0.4;
+  vector-effect: non-scaling-stroke;
+}
+.map-label {
+  fill: var(--color-ink);
+  font-weight: 600;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--color-paper);
+  stroke-width: 0.6px;
+  opacity: 0.85;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shake, .pop { animation: none; }
+  * { transition-duration: 0.01ms !important; }
 }

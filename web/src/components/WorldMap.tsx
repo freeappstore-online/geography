@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Continent, ColorMode } from "../types";
-import { mapPaths, continentOutlines, lngToX, latToY } from "../mapPaths";
+import { MapView } from "./MapView";
 import {
   countries,
   countryMap,
@@ -77,19 +77,6 @@ export function WorldMap({ onSelectCountry, onSelectContinent, highlightId }: Wo
     }
   }
 
-  const continentLabelPositions: Array<{
-    continent: Continent;
-    x: number;
-    y: number;
-  }> = [
-    { continent: "North America", x: 190, y: 140 },
-    { continent: "South America", x: 275, y: 310 },
-    { continent: "Europe", x: 510, y: 95 },
-    { continent: "Africa", x: 530, y: 270 },
-    { continent: "Asia", x: 720, y: 140 },
-    { continent: "Oceania", x: 820, y: 350 },
-  ];
-
   const colorModes: Array<{ mode: ColorMode; label: string }> = [
     { mode: "continent", label: "Continent" },
     { mode: "population", label: "Pop. Density" },
@@ -116,86 +103,38 @@ export function WorldMap({ onSelectCountry, onSelectContinent, highlightId }: Wo
         ))}
       </div>
 
-      {/* SVG Map */}
-      <div className="flex-1 min-h-0 px-2 pb-2">
-        <svg
-          viewBox="0 0 1000 500"
-          className="w-full h-full"
-          style={{ maxHeight: "100%" }}
-        >
-          {/* Ocean background */}
-          <rect
-            x="0"
-            y="0"
-            width="1000"
-            height="500"
-            fill="var(--color-panel)"
-            rx="8"
-          />
-
-          {/* Continent outlines */}
-          {continentOutlines.map((co) => (
-            <path key={co.id} d={co.d} className="continent-outline" />
-          ))}
-
-          {/* Country paths */}
-          {mapPaths.map((mp) => (
-            <path
-              key={mp.id}
-              d={mp.d}
-              fill={getFill(mp.id)}
-              className={`map-country${highlightId === mp.id ? " selected" : ""}`}
-              onClick={() => onSelectCountry(mp.id)}
-            >
-              <title>{countryMap.get(mp.id)?.name ?? mp.id}</title>
-            </path>
-          ))}
-
-          {/* Country labels (small text for larger countries) */}
-          {countries.map((c) => {
-            const x = lngToX(c.lng);
-            const y = latToY(c.lat);
-            // Only show labels for larger countries
-            if (c.area < 500_000) return null;
-            return (
-              <text
-                key={c.id + "-label"}
-                x={x}
-                y={y}
-                textAnchor="middle"
-                dominantBaseline="central"
-                className="pointer-events-none select-none"
-                fill="var(--color-ink)"
-                fontSize="6"
-                fontWeight="600"
-                opacity="0.7"
-              >
-                {c.flag}
-              </text>
-            );
-          })}
-
-          {/* Continent click labels */}
-          {continentLabelPositions.map(({ continent, x, y }) => (
-            <text
-              key={continent}
-              x={x}
-              y={y}
-              textAnchor="middle"
-              dominantBaseline="central"
-              fill="var(--color-ink)"
-              fontSize="11"
-              fontWeight="700"
-              fontFamily="var(--font-display)"
-              className="cursor-pointer"
-              opacity="0.35"
-              onClick={() => onSelectContinent(continent)}
-            >
-              {continent}
-            </text>
-          ))}
-        </svg>
+      {/* Map: drag to pan, wheel or +/- to zoom */}
+      <div className="flex-1 min-h-0 px-2 pb-1">
+        <MapView
+          interactive
+          showLabels
+          getFill={getFill}
+          onSelectCountry={onSelectCountry}
+          highlightId={highlightId}
+        />
       </div>
+
+      {/* Continent shortcuts */}
+      <div className="shrink-0 flex items-center gap-1 px-4 pb-2 overflow-x-auto">
+        <span className="text-xs text-[var(--color-muted)] mr-1 whitespace-nowrap">Browse:</span>
+        {(Object.keys(CONTINENT_COLORS) as Continent[]).map((c) => (
+          <button
+            key={c}
+            onClick={() => onSelectContinent(c)}
+            className="px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap bg-[var(--color-panel)] hover:bg-[var(--color-active)] transition-colors"
+          >
+            <span
+              className="inline-block w-2 h-2 rounded-full mr-1.5"
+              style={{ background: CONTINENT_COLORS[c] }}
+            />
+            {c}
+          </button>
+        ))}
+      </div>
+
+      <p className="shrink-0 text-center text-[11px] text-[var(--color-muted)] pb-1">
+        Colored countries are clickable. Grey countries have no profile yet. Drag to pan, scroll or use +/- to zoom.
+      </p>
 
       {/* Legend */}
       {colorMode === "continent" && (
